@@ -1,0 +1,19 @@
+# Masking Application on the hospital's server.
+#   1. cp .env.example .env   and fill it in
+#   2. docker compose up -d --build
+#   3. open http://<this-server>:8100  (put HTTPS in front for real use)
+services:
+  masking:
+    build: .
+    image: medmax-masking-app:latest
+    env_file: .env
+    environment:
+      MG_DATA_DIR: /data
+    ports:
+      - "8100:8100"
+    volumes:
+      - masking-data:/data        # uploads + SQLite survive rebuilds / restarts
+    restart: unless-stopped
+
+volumes:
+  masking-data:

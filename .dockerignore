@@ -1,0 +1,11 @@
+# Keep patient data, secrets and local builds out of the image
+.env
+data/
+*.sqlite3*
+**/__pycache__
+.venv/
+venv/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+.git/
