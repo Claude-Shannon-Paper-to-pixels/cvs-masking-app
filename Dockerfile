@@ -5,7 +5,8 @@
 # Patient files + SQLite live in the /data volume, never in the image.
 
 # ── 1. Build the web UI ───────────────────────────────────────────────────────
-FROM node:22-slim AS ui
+# (built on the build machine's own platform — the output is plain JS/CSS, same for every CPU)
+FROM --platform=$BUILDPLATFORM node:22-slim AS ui
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --legacy-peer-deps
