@@ -1,0 +1,21 @@
+# For machines that RUN the Masking Application (no source code needed).
+# Uses the image GitHub builds on every push to main (.github/workflows/docker.yml).
+#   1. put this file + a filled-in .env (see .env.example) in one folder
+#   2. docker login ghcr.io          (GitHub token with read:packages)
+#   3. docker compose -f docker-compose.deploy.yml up -d
+# Update to the latest version:
+#   docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
+services:
+  masking:
+    image: ghcr.io/claude-shannon-paper-to-pixels/cvs-masking-app:latest
+    env_file: .env
+    environment:
+      MG_DATA_DIR: /data
+    ports:
+      - "8100:8100"
+    volumes:
+      - masking-data:/data        # uploads + SQLite survive updates / restarts
+    restart: unless-stopped
+
+volumes:
+  masking-data:
