@@ -1,0 +1,16 @@
+# Masking Application — hospital kit. Do not edit; settings are in .env.
+# The image comes from Docker Hub (MG_IMAGE in .env); 1-LOGIN.bat gives access.
+services:
+  masking:
+    image: ${MG_IMAGE}
+    env_file: .env
+    environment:
+      MG_DATA_DIR: /data
+    ports:
+      - "8100:8100"
+    volumes:
+      - masking-data:/data        # uploads + database survive updates / restarts
+    restart: unless-stopped
+
+volumes:
+  masking-data:
