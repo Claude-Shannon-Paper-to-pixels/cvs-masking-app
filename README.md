@@ -30,6 +30,24 @@ masking-app/
 5. **Staff check** — staff see the masked preview, can black out any extra area
    by hand (it is then re-masked and re-checked), and confirm the MRN.
 
+### Submitting several documents together
+
+Upload as many PDFs as needed; they all appear under **Recent Files** (this visit
+only). Tick the ones to send — or **Select all** — check each MRN, then press
+**Submit N documents**. Each document is still its own charge sheet with its own
+MRN, masked PDF and file hash (one `POST /masking/upload` each, one after another).
+
+- At most **20 documents per submit** (`MAX_BATCH` in `frontend/src/shared.js`);
+  the portal extracts one document at a time, so bigger batches only queue up.
+- A rejected (400) or duplicate (409) document never stops the others.
+- The batch **stops** on a 401 (upload session ended — reopen Upload from the main
+  portal) or a 503 (portal unreachable), because every further send would fail too.
+  Documents not yet sent stay ticked.
+- A summary lists the result for every document tried. The button stays disabled
+  until every ticked document has a valid MRN.
+
+Light/dark mode is switched from the avatar menu (top right).
+
 ## What is sent, what is kept
 
 | | |

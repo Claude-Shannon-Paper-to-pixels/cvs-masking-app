@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masking Application: Dedicated Server Requirements</title>
+<style>
+  :root {
+    --bg: #ffffff; --text: #1d2433; --muted: #5b6475; --line: #d9deea;
+    --soft: #f4f6fb; --accent: #1f4fd8; --ok: #0b6b3a; --ok-bg: #e4f5ec;
+    --warn: #8a5a00; --warn-bg: #fff2d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 10px; padding-top: 12px; border-top: 2px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 22px 0 6px; }
+  p, ul, ol { margin: 8px 0; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+         border-radius: 6px; padding: 14px 16px; margin: 16px 0; }
+  .box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid var(--line); }
+  th { background: var(--soft); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+         padding: 1px 7px; border-radius: 10px; vertical-align: middle; }
+  .measured { color: var(--ok); background: var(--ok-bg); }
+  .estimate { color: var(--warn); background: var(--warn-bg); }
+  .small { font-size: .88rem; color: var(--muted); }
+  code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft);
+         padding: 1px 5px; border-radius: 4px; }
+  .check li { list-style: none; margin-left: -22px; }
+  .check li::before { content: "\2610\00a0"; color: var(--muted); }
+  footer { margin-top: 40px; padding-top: 12px; border-top: 2px solid var(--line); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151d; --text: #e6e9f2; --muted: #9aa3b8; --line: #2c3345; --soft: #1b2030;
+            --accent: #7da2ff; --ok: #6fd7a0; --ok-bg: #12301f; --warn: #f0c36a; --warn-bg: #3a2c0d; }
+  }
+  @media print {
+    :root { --bg: #fff; --text: #000; --muted: #444; --line: #bbb; --soft: #f2f2f2; --accent: #000; }
+    main { max-width: none; padding: 0; }
+    h2 { break-after: avoid; } table, .box { break-inside: avoid; }
+    .check li::before { content: "[ ]\00a0"; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Masking Application: Dedicated Server Requirements</h1>
+<p class="sub">Prepared 30 October 2026 for the person building the new server. Figures marked
+<span class="tag measured">measured</span> come from tests of this application; figures marked
+<span class="tag estimate">estimate</span> are expectations that should be confirmed by the test in section 11.</p>
+
+<div class="box">
+  <p><strong>In one line:</strong> a 64-bit Linux server with a <strong>modern 4-core CPU (AVX2, 3.5&nbsp;GHz or faster)</strong>,
+  <strong>8&nbsp;GB RAM</strong>, a <strong>200&nbsp;GB mirrored SSD</strong>, Docker, a fixed address with HTTPS,
+  reachable only from the hospital network and able to reach the main portal.</p>
+  <p>The application is CPU-bound and does one document at a time. Buy for fast single-core speed, not for many cores.</p>
+</div>
+
+<h2>1. What drives the requirements</h2>
+<ul>
+  <li>The application runs as <strong>one Docker container</strong> (web server, masking engine and a small SQLite database together).</li>
+  <li>Masking works by reading each page with OCR (text recognition) on the CPU. It uses <strong>no GPU</strong> and no outside service.</li>
+  <li><strong>One document is masked at a time.</strong> Others wait in a queue.</li>
+  <li>Patient originals and masked copies are stored on this server. Only the masked PDF and the MRN are sent to the main portal.</li>
+  <li>OCR models are inside the image, so the server needs no internet after installation (only to download the image and later updates).</li>
+</ul>
+
+<h2>2. Hardware</h2>
+<div class="scroll"><table>
+  <tr><th></th><th>Minimum (works, slow)</th><th>Recommended</th></tr>
+  <tr><td><strong>CPU</strong></td>
+      <td>x86-64 with AVX, 4 cores, 2.5&nbsp;GHz or more</td>
+      <td><strong>4 physical cores with AVX2/FMA, 3.5&nbsp;GHz or more (boost 4.5&nbsp;GHz or more), made 2019 or later</strong>
+          (Intel 10th gen or newer, Xeon Ice Lake or newer, AMD Zen&nbsp;3 or newer)</td></tr>
+  <tr><td><strong>RAM</strong></td><td>4&nbsp;GB</td><td><strong>8&nbsp;GB</strong> (16&nbsp;GB if the server also runs other services)</td></tr>
+  <tr><td><strong>Disk</strong></td><td>100&nbsp;GB SSD</td><td><strong>200&nbsp;GB or more SSD/NVMe, mirrored (RAID&nbsp;1)</strong></td></tr>
+  <tr><td><strong>GPU</strong></td><td colspan="2">Not needed. The application does not use one.</td></tr>
+  <tr><td><strong>Network card</strong></td><td colspan="2">1&nbsp;Gbps</td></tr>
+  <tr><td><strong>Power</strong></td><td colspan="2">UPS (battery backup) so a power cut does not interrupt a job or damage the database.</td></tr>
+</table></div>
+
+<h3>Why these numbers</h3>
+<ul>
+  <li><strong>Single-core speed matters most.</strong> <span class="tag measured">measured</span> Going from 2 to 4 cores made a sheet only about 10% faster, so extra cores are wasted money.</li>
+  <li><strong>AVX2.</strong> <span class="tag estimate">estimate</span> The 2013 test CPU has AVX only. A CPU with AVX2 and a much faster clock should be several times faster per core.</li>
+  <li><strong>RAM.</strong> <span class="tag measured">measured</span> A 2-page sheet peaked at about 0.8&nbsp;GB, and the idle application uses about 0.3&nbsp;GB. 8&nbsp;GB leaves generous room for longer documents and the OS.</li>
+</ul>
+
+<h3>Disk sizing</h3>
+<p>Each upload is kept twice (original and masked) until the retention period ends (default 30 days).
+Formula: <code>sheets per day &times; average PDF size &times; 2 &times; retention days</code>, plus about 10&nbsp;GB for the OS and the image (826&nbsp;MB).
+The table assumes an average PDF of 3&nbsp;MB, which is an assumption: please check with real files. The upload limit is 40&nbsp;MB per file.</p>
+<div class="scroll"><table>
+  <tr><th>Sheets per day</th><th class="num">Data kept (30 days)</th></tr>
+  <tr><td>50</td><td class="num">about 9&nbsp;GB</td></tr>
+  <tr><td>100</td><td class="num">about 18&nbsp;GB</td></tr>
+  <tr><td>300</td><td class="num">about 54&nbsp;GB</td></tr>
+  <tr><td>1,000</td><td class="num">about 180&nbsp;GB</td></tr>
+</table></div>
+<p class="small">Leave room for backups as well: a full backup is about the same size as the data.</p>
+
+<h2>3. Performance and capacity</h2>
+<h3>What was measured</h3>
+<p><span class="tag measured">measured</span> A 2-page scan-style chargesheet (the Maternity Ward template at 200&nbsp;DPI with a sample name and MRN) on the current test server,
+an Intel Xeon E5-2620 v2 (2013, 2.1&nbsp;GHz, AVX only), shared with other containers:</p>
+<div class="scroll"><table>
+  <tr><th>CPUs given</th><th class="num">Time per sheet</th><th class="num">Peak RAM</th></tr>
+  <tr><td>2</td><td class="num">about 58 s</td><td class="num">about 790&nbsp;MB</td></tr>
+  <tr><td>4</td><td class="num">about 52&ndash;53 s</td><td class="num">about 790&nbsp;MB</td></tr>
+</table></div>
+<p>Where the time goes (4 CPUs): rotation check about 20&nbsp;s, finding the patient label about 16&nbsp;s, the safety re-check of the masked PDF about 16&nbsp;s,
+and the redaction itself under 0.5&nbsp;s. The page is read three times; a dense page with about 180 text lines dominates, which is why page count alone does not predict the time.
+The masked output was checked and no patient details were left readable.</p>
+
+<h3>What to expect on the new server</h3>
+<ul>
+  <li><span class="tag estimate">estimate</span> About <strong>15&ndash;25 s per 2-page sheet</strong> on the recommended CPU.</li>
+  <li><strong>&ldquo;A couple of seconds&rdquo; is not possible</strong> with the current software on any server. Hardware brings it to tens of seconds. Going lower needs changes to how the application reads pages.</li>
+  <li>Longer or text-heavy documents take proportionally longer.</li>
+</ul>
+
+<h3>Capacity (one document at a time)</h3>
+<div class="scroll"><table>
+  <tr><th>Seconds per sheet</th><th class="num">Sheets per hour</th><th>Basis</th></tr>
+  <tr><td>52 s</td><td class="num">about 69</td><td><span class="tag measured">measured</span> test server</td></tr>
+  <tr><td>30 s</td><td class="num">about 120</td><td><span class="tag estimate">estimate</span></td></tr>
+  <tr><td>20 s</td><td class="num">about 180</td><td><span class="tag estimate">estimate</span></td></tr>
+  <tr><td>15 s</td><td class="num">about 240</td><td><span class="tag estimate">estimate</span></td></tr>
+</table></div>
+<p>Uploads queue. A batch of 20 sheets finishes after about 20 &times; the time per sheet, so the last sheet waits the longest.</p>
+
+<h2>4. Software and operating system</h2>
+<ul>
+  <li><strong>OS:</strong> 64-bit Linux, preferably Ubuntu Server 22.04 or 24.04 LTS (Debian 12 also works), with automatic security updates.</li>
+  <li><strong>Docker:</strong> Docker Engine 24 or newer with Compose v2, set to start on boot. The compose file already restarts the container automatically.</li>
+  <li><strong>Windows</strong> is possible with Docker Desktop (WSL2) but needs about 2&nbsp;GB more RAM and is less stable for an always-on server. Linux is recommended.</li>
+  <li><strong>Image:</strong> about 826&nbsp;MB, downloaded from Docker Hub or GitHub Container Registry (needs <code>docker login</code> with the access key). Nothing else needs installing on the host (no Python or Node).</li>
+  <li><strong>Settings</strong> live in a <code>.env</code> file. The main ones: <code>MG_MAIN_API_URL</code>, <code>MG_MAIN_APP_URL</code>, <code>MG_APP_KEY</code>, <code>MG_COOKIE_SECURE=true</code>, <code>MG_RETENTION_DAYS</code>.</li>
+</ul>
+
+<h2>5. Network, firewall and HTTPS</h2>
+<div class="scroll"><table>
+  <tr><th>Direction</th><th>What</th></tr>
+  <tr><td>Staff PCs &rarr; this server</td>
+      <td>TCP 8100, or 443 through a reverse proxy (nginx or Caddy) with a TLS certificate. The application itself speaks plain HTTP. Set <code>MG_COOKIE_SECURE=true</code> once HTTPS is in front.</td></tr>
+  <tr><td>Reverse proxy setting</td>
+      <td>Allow request bodies of at least <strong>40&nbsp;MB</strong> (for nginx, <code>client_max_body_size 40m</code> or more). The nginx default of 1&nbsp;MB would reject uploads.</td></tr>
+  <tr><td>This server &rarr; main portal</td>
+      <td>HTTPS to the main portal API: redeem the login ticket, re-check the session about once a minute per active user, and send the masked PDF. The main portal never calls this server.</td></tr>
+  <tr><td>This server &rarr; registry</td>
+      <td>Only at installation and when updating the image (Docker Hub or ghcr). Not needed day to day.</td></tr>
+  <tr><td>Address</td>
+      <td>A fixed IP and a DNS name. The main portal's <code>MASKING_APP_URL</code> must point to it.</td></tr>
+  <tr><td>Time</td><td>Clock kept in sync (NTP).</td></tr>
+  <tr><td>Exposure</td><td>Hospital LAN or VPN only. Never open it to the public internet.</td></tr>
+</table></div>
+
+<h2>6. Security and patient data</h2>
+<ul>
+  <li><strong>Encrypt the disk</strong> (for example LUKS). Original patient PDFs are stored on it.</li>
+  <li>SSH with keys only, a short list of administrators, and regular OS patching.</li>
+  <li><strong>Backups</strong> contain patient data: keep them encrypted and in the place hospital policy requires. Test a restore.</li>
+  <li>Files are deleted automatically after <code>MG_RETENTION_DAYS</code> (default 30). The hospital should confirm the period it wants.</li>
+  <li>Logs do not contain patient values (only which fields were found). Limit Docker log size (<code>max-size</code>) so logs cannot fill the disk.</li>
+  <li>Keep the server where hospital policy requires patient data to stay (on-premises or in-country).</li>
+</ul>
+
+<h2>7. If the server is a virtual machine</h2>
+<ul>
+  <li>Set the CPU type to <strong>host</strong> (passthrough). Generic types such as <code>kvm64</code> hide AVX/AVX2 and can make the OCR crash or run slowly.</li>
+  <li>Dedicated or pinned vCPUs with <strong>no CPU overcommit</strong>, and 8&nbsp;GB of RAM reserved.</li>
+  <li>A vCPU is usually one hyper-thread, so ask for 8 vCPUs to get 4 physical cores.</li>
+  <li>SSD-backed virtual disk. Prefer a full VM or bare metal to a nested container.</li>
+</ul>
+
+<h2>8. Operations and availability</h2>
+<ul>
+  <li><strong>One server, no failover.</strong> If it is down, staff cannot upload. Decide whether VM snapshots or a standby server are needed.</li>
+  <li>Monitor the container health check, disk usage and CPU.</li>
+  <li>Schedule a backup of the data volume (the command is in RUNBOOK.md section 4) and keep copies off the server.</li>
+  <li>Updates: pull the new image and restart. Uploaded files are kept. Do it when nobody is uploading.</li>
+  <li>Never run <code>docker compose down -v</code> or delete the data volume: that deletes all uploads.</li>
+</ul>
+
+<h2>9. Staff PCs and browsers</h2>
+<ul>
+  <li>A current Chrome, Edge, Firefox or Safari (roughly 2023 or newer). Old browsers will not work.</li>
+  <li>Phone photos are turned into PDFs in the staff member's browser, not on the server. The server accepts <strong>PDF files only</strong>, up to 40&nbsp;MB each.</li>
+  <li>The masked preview is drawn in the browser, so a normal office PC is enough.</li>
+</ul>
+
+<h2>10. Questions to confirm before ordering</h2>
+<ul class="check">
+  <li>How many sheets a day, and how many in the busiest hour?</li>
+  <li>How many pages per sheet, and are they dense typed forms or light scans?</li>
+  <li>How many staff upload at the same time?</li>
+  <li>Hospital-owned server, or in-country private hosting?</li>
+  <li>Is there an HTTPS certificate and a hostname for it?</li>
+  <li>Is a backup or standby server required?</li>
+  <li>What retention period does hospital policy set?</li>
+  <li>Linux server (recommended) or Windows?</li>
+</ul>
+
+<h2>11. Acceptance test before go-live</h2>
+<ol>
+  <li><strong>Timing test:</strong> mask a real filled-in 2-page sheet on the new server. Agree the target in advance (for example 30&nbsp;s or less) and record peak RAM (expect under 1.5&nbsp;GB).</li>
+  <li><code>docker compose ps</code> shows <em>Up (healthy)</em> and <code>curl http://localhost:8100/api/config</code> returns JSON.</li>
+  <li>Full journey: main portal &rarr; <strong>Upload</strong> &rarr; the masking application opens &rarr; upload a PDF &rarr; the masked preview looks right &rarr; <strong>Send</strong> &rarr; the sheet appears in the main portal as <em>Processing</em>.</li>
+  <li>A restart test and a backup restore test.</li>
+</ol>
+
+<footer class="small">
+  <p><strong>How the measurements were made.</strong> The real masking steps (rotation check, label finding, redaction, safety re-check) ran in a throwaway container of the production image with the CPU count limited.
+  The input was the blank Maternity Ward chargesheet template converted to an image-only 200&nbsp;DPI PDF with a sample name and MRN drawn in. Real filled-in scans or phone photos may differ,
+  so use the timing test in section 11 on the new server before relying on any of the figures marked estimate.</p>
+</footer>
+
+</main>
+</body>
+</html>
