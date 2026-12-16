@@ -6,10 +6,12 @@
     <meta name="color-scheme" content="dark light" />
     <title>MedMax · Masking Application</title>
     <script>
-      // Dark by default; light only if staff chose it. Set before first paint.
+      // Dark by default; light only if staff chose it. Inside the main portal:
+      // the device setting, like the portal. Set before first paint.
       (function () {
         var t = "dark";
-        try { if (localStorage.getItem("mg_theme") === "light") t = "light"; } catch (e) {}
+        if (window.parent !== window) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        else try { if (localStorage.getItem("mg_theme") === "light") t = "light"; } catch (e) {}
         document.documentElement.dataset.theme = t;
       })();
     </script>

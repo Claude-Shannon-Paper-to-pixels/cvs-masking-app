@@ -68,6 +68,14 @@ this server  every ≤60 s ─► GET <main>/masking/session   (still logged in?
 this server  Send ─► POST <main>/masking/upload   (Bearer upload token) ─► charge sheet
 ```
 
+The portal shows this app **inside its Upload page** (an iframe). This app reports
+its status to the portal (`frontend/src/embed.js`), which shows a friendly message
+if it isn't running or the user isn't signed in. Only the portal at
+`MG_MAIN_APP_URL` may embed it, so that must be the exact address staff use. Both
+apps must be on the same site (same host name, or subdomains of one domain, both
+HTTPS), otherwise browsers hold back the session cookie inside the frame; staff can
+then use **Open in full page**. Update the portal and this app together.
+
 Only this server calls the main portal; the main portal never calls this server.
 Logging out of the main portal, being deactivated or losing upload permission
 ends the session here within ~60 s.

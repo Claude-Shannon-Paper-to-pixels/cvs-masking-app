@@ -1,4 +1,6 @@
 // Thin client for the Masking Application backend (same origin; session cookie).
+import { tellPortal } from "./embed";
+
 async function request(path, options = {}) {
   const res = await fetch(path, { credentials: "same-origin", ...options });
   if (res.status === 204) return null;
@@ -14,6 +16,7 @@ async function request(path, options = {}) {
         `HTTP ${res.status}`,
     );
     err.status = res.status;
+    if (res.status === 401) tellPortal("signed-out");
     throw err;
   }
   return body;

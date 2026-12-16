@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getConfig, getMe, listUploads, originalUrl, sendUpload } from "./api";
+import { embedded, tellPortal } from "./embed";
 import { Icon, Logo } from "./icons";
 import MaskingTab from "./MaskingTab";
 import { initials, statusOf } from "./shared";
@@ -7,13 +8,15 @@ import { initials, statusOf } from "./shared";
 const THEME_KEY = "mg_theme";
 
 // Dark is the default (index.html sets it before first paint); staff can switch
-// to light and the choice is remembered on that device.
+// to light and the choice is remembered on that device. Inside the main portal it
+// follows the device setting, like the portal does, and nothing is remembered.
 function useTheme() {
   const [theme, setTheme] = useState(() =>
     document.documentElement.dataset.theme === "light" ? "light" : "dark",
   );
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    if (embedded) return;
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -36,8 +39,12 @@ export default function App() {
       .then((m) => {
         setMe(m);
         setMainUrl(m.main_app_url);
+        tellPortal("ready");
       })
-      .catch((e) => setAuthError(e.message));
+      .catch((e) => {
+        setAuthError(e.message);
+        if (e.status !== 401) tellPortal("portal-unreachable"); // 401: api.js told it
+      });
   }, []);
 
   if (authError) {
@@ -50,7 +57,7 @@ export default function App() {
         </p>
         <p className="muted">{authError}</p>
         {mainUrl && (
-          <a className="btn primary glow" href={mainUrl}>
+          <a className="btn primary glow" href={mainUrl} target="_top">
             Go to main portal
           </a>
         )}
@@ -60,12 +67,15 @@ export default function App() {
   if (!me) return <div className="center-card card">Loading…</div>;
 
   return (
-    <div className="shell">
+    <div className={`shell${embedded ? " embedded" : ""}`}>
       <header className="topbar">
-        <div className="brand">
-          <span className="logo"><Logo size={32} /></span>
-          <span className="wordmark">Med<span>Max</span></span>
-        </div>
+        {/* Inside the portal its own header already shows brand, department and user. */}
+        {!embedded && (
+          <div className="brand">
+            <span className="logo"><Logo size={32} /></span>
+            <span className="wordmark">Med<span>Max</span></span>
+          </div>
+        )}
         <nav className="tabs" aria-label="Sections">
           <button className={tab === "masking" ? "on" : ""} onClick={() => setTab("masking")}>
             Masking
@@ -74,10 +84,12 @@ export default function App() {
             <Icon name="cloud" size={20} /> Uploads
           </button>
         </nav>
-        <div className="who">
-          <span className="dept"><Icon name="hospital" size={14} />{me.user.department_label}</span>
-          <UserMenu me={me} theme={theme} onTheme={setTheme} />
-        </div>
+        {!embedded && (
+          <div className="who">
+            <span className="dept"><Icon name="hospital" size={14} />{me.user.department_label}</span>
+            <UserMenu me={me} theme={theme} onTheme={setTheme} />
+          </div>
+        )}
       </header>
       {me.test_mode && (
         <div className="test-banner">

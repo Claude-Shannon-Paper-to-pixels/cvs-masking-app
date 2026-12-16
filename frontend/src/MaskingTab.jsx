@@ -3,6 +3,7 @@ import {
   addBoxes, getUpload, maskedUrl, originalUrl, removeUpload, sendUpload, setMrn, uploadFiles,
 } from "./api";
 import { buildPdfFromImages } from "./buildPdf";
+import { embedded, tellPortal } from "./embed";
 import { Icon } from "./icons";
 import PdfView from "./PdfView";
 import { LIVE, MAX_BATCH, MRN_RE, SENDABLE, mrnOf, statusOf } from "./shared";
@@ -88,7 +89,9 @@ export default function MaskingTab({ me, active }) {
     if (!done) return;
     const t = setTimeout(() => {
       sessionStorage.removeItem(BATCH_KEY);
-      window.location.assign(`${me.main_app_url}/sheets`);
+      // Embedded: the portal changes page itself (else it would load inside its own frame).
+      if (embedded) tellPortal("done");
+      else window.location.assign(`${me.main_app_url}/sheets`);
     }, 2500);
     return () => clearTimeout(t);
   }, [done, me.main_app_url]);
@@ -387,7 +390,7 @@ function BulkReport({ bulk, mainUrl, onOpen, onDismiss }) {
             Stopped — your upload session has ended. Open <b>Upload</b> from the main portal
             again, then submit the rest.
           </p>
-          <a className="btn small report-link" href={`${mainUrl}/sheets`}>Go to main portal</a>
+          <a className="btn small report-link" href={`${mainUrl}/sheets`} target="_top">Go to main portal</a>
         </>
       )}
       {bulk.halt === "unreachable" && (

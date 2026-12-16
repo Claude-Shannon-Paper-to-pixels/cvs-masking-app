@@ -25,6 +25,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Response, UploadFile
@@ -188,6 +189,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Masking Application", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def only_portal_may_embed(request, call_next):
+    """The main portal shows this app inside its Upload page; no other site may."""
+    resp = await call_next(request)
+    main = urlsplit(get_settings().MAIN_APP_URL)
+    resp.headers["Content-Security-Policy"] = f"frame-ancestors 'self' {main.scheme}://{main.netloc}"
+    return resp
+
+
 @app.get("/launch")
 async def launch(ticket: str = ""):
     """Entry point from the main app's Upload button (single login)."""
@@ -198,9 +208,9 @@ async def launch(ticket: str = ""):
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(_main("/masking/redeem"), json={"ticket": ticket}, headers=_headers())
     except httpx.HTTPError:
-        return _error_page("The main portal could not be reached. Please try again.")
+        return _error_page("The main portal could not be reached. Please try again.", "portal-unreachable")
     if r.status_code != 200:
-        return _error_page(_detail(r))
+        return _error_page(_detail(r), "signed-out" if r.status_code in (401, 403) else "portal-unreachable")
     body = r.json()
     sid = store.create_session(body["token"], body["user"], body.get("pii_labels") or {})
     resp = RedirectResponse("/", status_code=303)
@@ -220,7 +230,9 @@ async def logout(mg_session: str | None = Cookie(default=None)):
     return resp
 
 
-def _error_page(message: str) -> HTMLResponse:
+def _error_page(message: str, status: str) -> HTMLResponse:
+    """`status` tells the main portal what went wrong when this app is shown inside
+    its Upload page (same messages as frontend/src/embed.js)."""
     from html import escape
     main = escape(get_settings().MAIN_APP_URL)
     return HTMLResponse(status_code=401, content=f"""<!doctype html><meta charset="utf-8">
@@ -230,8 +242,10 @@ def _error_page(message: str) -> HTMLResponse:
 <div style="font-size:17px;font-weight:600;letter-spacing:-.3px;margin-bottom:14px">Med<span style="color:#2563eb">Max</span></div>
 <h2 style="margin:0 0 10px;font-size:16px;font-weight:600">Couldn't open the Masking Application</h2>
 <p style="color:#6b6b6b;font-size:13px">{escape(message)}</p>
-<a href="{main}" style="display:inline-block;margin-top:10px;padding:7px 16px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:500">Back to main portal</a>
-</div></body>""")
+<a href="{main}" target="_top" style="display:inline-block;margin-top:10px;padding:7px 16px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:500">Back to main portal</a>
+</div>
+<script>if (window.parent !== window) window.parent.postMessage({{source: "medmax-masking", type: "{status}"}}, "*")</script>
+</body>""")
 
 
 @app.get("/api/config")
