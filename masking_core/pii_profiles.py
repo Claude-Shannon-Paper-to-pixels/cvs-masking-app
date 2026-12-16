@@ -49,21 +49,32 @@ def _standard_pii_fields() -> dict[str, PiiField]:
     because stickers at the page edge produce consistent misreads:
       NAME → VAME/JAME/AME, ID NO → DNO, AGE/GENDER → GE/GENDER,
       ADM NO → DM NO, WARD → VARD.
+    Lines with no known label (e.g. "WARD3/301-A") and the sticker's barcode
+    are covered by sticker.py, which grows the redaction to the whole sticker.
     """
     return {
         "name":       PiiField(("NAME", "PATIENT NAME", "PATIENT'S NAME", "PATIENT’S NAME",
                                 "PATIENTS NAME", "VAME", "JAME", "AME"), db_column="name"),
         "id_no":      PiiField(("ID NO", "IC NO", "NRIC", "I/C NO", "IC", "I/C",
                                 "DNO", "D NO", "D.NO"), db_column="id_no"),
-        "mrn":        PiiField(("MRN", "MRN NO", "R/N", "RN NO", "R N"), db_column="mrn"),
+        "mrn":        PiiField(("MRN", "MRN NO", "R/N", "RN NO", "R N",
+                                "PRN", "PRN NO"), db_column="mrn"),
         "adm_no":     PiiField(("ADM NO", "ADMISSION NO", "ADM",
-                                "DM NO", "DM.NO", "DM. NO"), db_column="adm_no"),
-        "ward":       PiiField(("WARD", "VARD"), db_column="ward", secret=False),
+                                "DM NO", "DM.NO", "DM. NO",
+                                "VISIT NO", "VISIT"), db_column="adm_no"),
+        "ward":       PiiField(("WARD", "VARD", "WARD/BED", "WARD / BED", "WARD NO",
+                                "BED", "BED NO"), db_column="ward", secret=False),
         "age_gender": PiiField(("AGE/GENDER", "AGE GENDER", "AGE / GENDER",
-                                "GE/GENDER", "GE GENDER", "GE / GENDER"),
+                                "GE/GENDER", "GE GENDER", "GE / GENDER",
+                                "SEX/AGE", "SEX / AGE", "AGE/SEX", "AGE / SEX",
+                                "AGE", "SEX", "GENDER"),
                                db_column="age_gender", secret=False),
         "dob":        PiiField(("DOB", "DATE OF BIRTH", "BIRTHDAY"), db_column="dob"),
         "address":    PiiField(("ADDRESS", "ADDR"), db_column="address"),
+        # Admission / registration date: masked, not leak-checked (a date
+        # alone also appears in the form body, e.g. the procedure date).
+        "adm_date":   PiiField(("ADM DATE", "ADMISSION DATE", "REG DATE",
+                                "REGISTRATION DATE", "REG. DATE"), secret=False),
     }
 
 

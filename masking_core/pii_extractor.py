@@ -27,6 +27,7 @@ import pypdfium2 as pdfium
 
 from masking_core.ocr_engine import get_engine
 from masking_core.pii_profiles import PiiField, PiiProfile
+from masking_core.sticker import find_codes, grow_sticker
 
 logger = logging.getLogger(__name__)
 
@@ -106,18 +107,37 @@ class PiiResult:
     dpi: int = PII_DPI
     redact_mode: str = "block"
     fields: list[PiiFieldResult] = field(default_factory=list)
+    # Rest of each patient sticker beyond the recognised fields:
+    # [{"page", "bbox_px", "kind": "text" | "code"}] — unlabelled lines and
+    # barcodes / QR codes. Redacted, but carry no value for the leak check.
+    sticker_parts: list[dict] = field(default_factory=list)
+
+    def _all_boxes(self) -> list[tuple[int, tuple]]:
+        return ([(r.page, r.bbox_px) for r in self.fields]
+                + [(p["page"], p["bbox_px"]) for p in self.sticker_parts])
+
+    @property
+    def sticker_areas(self) -> list[dict]:
+        """One box per patient sticker (fields + parts, unpadded) — where
+        find_leaked_codes() re-checks for a readable barcode after masking."""
+        by_page: dict[int, list[tuple]] = {}
+        for page, bbox in self._all_boxes():
+            by_page.setdefault(page, []).append(bbox)
+        return [{"page": page, "bbox_px": tuple(c)}
+                for page, page_boxes in by_page.items()
+                for c in _cluster_boxes(page_boxes, _CLUSTER_GAP_PX)]
 
     @property
     def redaction_boxes(self) -> list[dict]:
         """Boxes the masking stage must black out, in pixels at `dpi`."""
         if self.redact_mode == "fields":
-            return [{"page": r.page, "bbox_px": r.bbox_px} for r in self.fields]
+            return [{"page": page, "bbox_px": bbox} for page, bbox in self._all_boxes()]
 
         # "block" mode — cluster the field boxes per page, one box per cluster.
         boxes: list[dict] = []
         by_page: dict[int, list[tuple]] = {}
-        for r in self.fields:
-            by_page.setdefault(r.page, []).append(r.bbox_px)
+        for page, bbox in self._all_boxes():
+            by_page.setdefault(page, []).append(bbox)
         m = _BLOCK_MARGIN_PX
         for page, page_boxes in by_page.items():
             for cluster in _cluster_boxes(page_boxes, _CLUSTER_GAP_PX):
@@ -306,6 +326,7 @@ def extract_pii(pdf_path: str, profile: PiiProfile) -> PiiResult:
         ]
         band.sort(key=lambda b: (b["bbox"][1], b["bbox"][0]))
 
+        page_hits: list[tuple] = []
         for fname, fdef in profile.fields.items():
             seen: set[tuple] = set()
             for value, bbox in _hits_same_block(fdef, band) + _hits_adjacent_block(fdef, band):
@@ -314,6 +335,7 @@ def extract_pii(pdf_path: str, profile: PiiProfile) -> PiiResult:
                 if value.strip().upper() in _FORM_COLUMN_HEADERS:
                     continue
                 seen.add(bbox)
+                page_hits.append(bbox)
                 result.fields.append(PiiFieldResult(
                     field=fname,
                     value=value,
@@ -323,9 +345,34 @@ def extract_pii(pdf_path: str, profile: PiiProfile) -> PiiResult:
                     secret=fdef.secret,
                 ))
 
+        if page_hits:
+            _add_sticker_parts(result, page_idx, page_img, page_hits, band)
+
     # Field NAMES only — this app never writes patient values to its logs.
     logger.info(
-        "masking_core PII: found %d field occurrence(s) in %s: %s",
+        "masking_core PII: found %d field occurrence(s) in %s: %s "
+        "(+%d unlabelled sticker line(s), %d barcode(s))",
         len(result.fields), pdf_path, sorted({r.field for r in result.fields}),
+        sum(p["kind"] == "text" for p in result.sticker_parts),
+        sum(p["kind"] == "code" for p in result.sticker_parts),
     )
     return result
+
+
+def _add_sticker_parts(result: PiiResult, page_idx: int, page_img,
+                       hits: list[tuple], blocks: list[dict]) -> None:
+    """Extend the located fields to the whole sticker: its other text lines,
+    then any barcode / QR code right next to it (never page-wide — item
+    barcodes elsewhere are the billing content)."""
+    extra = grow_sticker(hits, blocks)
+    for bbox in extra:
+        result.sticker_parts.append({"page": page_idx, "bbox_px": bbox, "kind": "text"})
+    for sticker in _cluster_boxes(hits + extra, _CLUSTER_GAP_PX):
+        try:
+            codes = find_codes(page_img, tuple(sticker))
+        except Exception as exc:  # noqa: BLE001 - the text is still redacted
+            logger.warning("masking_core PII: barcode search failed on page %d: %s",
+                           page_idx, exc)
+            continue
+        for bbox in codes:
+            result.sticker_parts.append({"page": page_idx, "bbox_px": bbox, "kind": "code"})

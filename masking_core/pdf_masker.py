@@ -168,3 +168,33 @@ def find_leaked_pii(
         if len(v) >= 3 and v in haystack:
             leaked.append(value)
     return leaked
+
+
+def find_leaked_codes(masked_pdf_path: str, sticker_areas: list[dict],
+                      dpi: int = 200) -> list[int]:
+    """Privacy assertion for barcodes: return the pages (0-based) where a
+    barcode / QR code is still visible next to a patient sticker.
+
+    OCR cannot read a barcode, so find_leaked_pii() would pass a page whose
+    sticker barcode (which encodes the MRN / IC) was left uncovered. Only the
+    sticker areas are checked: item barcodes elsewhere on the page are the
+    billing content and are meant to stay.
+    """
+    import pypdfium2 as pdfium
+    from masking_core.sticker import find_codes
+
+    by_page: dict[int, list[tuple]] = {}
+    for a in sticker_areas:
+        by_page.setdefault(a["page"], []).append(tuple(a["bbox_px"]))
+    leaked: list[int] = []
+    pdf = pdfium.PdfDocument(masked_pdf_path)
+    try:
+        for page_idx, areas in sorted(by_page.items()):
+            if not 0 <= page_idx < len(pdf):
+                continue
+            image = pdf[page_idx].render(scale=dpi / 72).to_pil()
+            if any(find_codes(image, area) for area in areas):
+                leaked.append(page_idx)
+    finally:
+        pdf.close()
+    return leaked

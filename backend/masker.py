@@ -17,7 +17,7 @@ except ImportError:  # older installs only expose `fitz`
     import fitz
 
 from backend import store
-from masking_core.pdf_masker import find_leaked_pii, mask_pdf
+from masking_core.pdf_masker import find_leaked_codes, find_leaked_pii, mask_pdf
 from masking_core.pii_extractor import PII_DPI, extract_pii
 from masking_core.pii_profiles import build_profile
 from masking_core.rotation import correct_rotation
@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 FIELD_LABELS = {
     "name": "name", "id_no": "IC number", "mrn": "MRN", "adm_no": "admission no.",
     "ward": "ward", "age_gender": "age/gender", "dob": "date of birth", "address": "address",
+    "adm_date": "admission date",
 }
 
 
@@ -90,18 +91,21 @@ def run_masking(upload_id: str) -> None:
         boxes = pii.redaction_boxes + _extra_boxes_px(src, upload.get("extra_boxes") or [])
         mask_pdf(src, boxes, masked, pii_dpi=pii.dpi)
         leaked = find_leaked_pii(masked, pii.secret_values())
+        leaked_code_pages = find_leaked_codes(masked, pii.sticker_areas, dpi=pii.dpi)
 
         doc = fitz.open(masked)
         page_count = doc.page_count
         doc.close()
 
-        found = sorted({f.field for f in pii.fields})
+        found = sorted({f.field for f in pii.fields}
+                       | ({"barcode"} if any(p["kind"] == "code" for p in pii.sticker_parts) else set()))
         detected = clean_mrn(pii.patient_values().get("mrn"))
-        if leaked:
+        if leaked or leaked_code_pages:
             # Name which FIELDS leaked, never their values.
             leaked_fields = sorted({
                 FIELD_LABELS.get(f.field, f.field) for f in pii.fields if f.value in leaked
-            })
+            }) + (["barcode on page " + ", ".join(str(i + 1) for i in leaked_code_pages)]
+                  if leaked_code_pages else [])
             status = "blocked"
             message = (
                 "Patient details are still readable after masking ("
