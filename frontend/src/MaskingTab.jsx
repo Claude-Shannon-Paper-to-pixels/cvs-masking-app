@@ -340,7 +340,6 @@ export default function MaskingTab({ me, active }) {
           upload={current}
           testMode={testMode}
           mainUrl={me.main_app_url}
-          bulkRunning={bulkRunning}
           onChange={merge}
           onDraft={setDraft}
           onEditing={setEditing}
@@ -441,7 +440,7 @@ function maskingCard(u) {
   }
 }
 
-function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, onEditing, onRemoved }) {
+function Checker({ upload, testMode, mainUrl, onChange, onDraft, onEditing, onRemoved }) {
   const [drawing, setDrawing] = useState(false);
   const [pending, setPending] = useState([]);
   const [msg, setMsg] = useState("");
@@ -456,8 +455,6 @@ function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, on
   const locked = ["sent", "sending", "masking"].includes(upload.status);
   const mrnOk = MRN_RE.test(mrn.trim());
   const isDuplicate = upload.status === "duplicate";
-  const canSend =
-    SENDABLE.has(upload.status) && mrnOk && !pending.length && !drawing && !bulkRunning;
   const card = maskingCard(upload);
   const hasPreview = upload.status !== "masking" && upload.page_count > 0;
   // A blocked document still has readable patient details — never offer it.
@@ -504,14 +501,6 @@ function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, on
       setDrawing(false);
     });
 
-  const send = () =>
-    act(async () => {
-      if (mrn.trim().toUpperCase() !== (upload.mrn || "")) {
-        onChange(await setMrn(upload.id, mrn.trim()));
-      }
-      onChange(await sendUpload(upload.id));
-    }).catch(() => {});
-
   const remove = () => {
     if (!window.confirm(`Delete "${upload.file_name}"?\n\nIt will be removed from this list and from the server.`)) return;
     act(async () => {
@@ -519,12 +508,6 @@ function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, on
       onRemoved(upload.id);
     });
   };
-
-  const submitLabel =
-    upload.status === "sent" ? "Submitted ✓"
-    : upload.status === "sending" || working ? "Submitting…"
-    : isDuplicate ? "Submit again"
-    : "Submit";
 
   return (
     <>
@@ -618,7 +601,7 @@ function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, on
               <div className="dup-title"><Icon name="warning" size={16} /> Duplicate record — not sent</div>
               <p>{upload.message}</p>
               <ol>
-                <li>Delete that sheet in the main portal, then click <b>Submit again</b>, or</li>
+                <li>Delete that sheet in the main portal, then tick this file in Recent Files and click <b>Submit</b> again, or</li>
                 <li><b>Delete</b> this one and upload a different document.</li>
               </ol>
               {upload.sheet_id && (
@@ -645,21 +628,13 @@ function Checker({ upload, testMode, mainUrl, bulkRunning, onChange, onDraft, on
             </div>
           )}
 
-          {upload.status === "sent" ? (
-            <button className="btn primary glow block big" disabled>
-              <Icon name="check" size={18} /> {submitLabel}
-            </button>
-          ) : (
-            <button
-              className="btn primary glow block big"
-              disabled={testMode || !canSend || working}
-              onClick={send}
-              title={testMode ? "Test mode — nothing is sent" : undefined}
-            >
-              <Icon name="send" size={18} /> {submitLabel}
-            </button>
+          {testMode ? (
+            <p className="muted small test-note">Test mode — nothing is sent. Use Download to check the result.</p>
+          ) : upload.status === "sent" ? (
+            <p className="muted small test-note">Submitted ✓</p>
+          ) : SENDABLE.has(upload.status) && (
+            <p className="muted small test-note">To send, tick this file in Recent Files, then click Submit at the bottom left.</p>
           )}
-          {testMode && <p className="muted small test-note">Test mode — nothing is sent. Use Download to check the result.</p>}
 
           <a className="btn block" href={originalUrl(upload)} target="_blank" rel="noreferrer">
             <Icon name="eye" size={18} /> View Original
