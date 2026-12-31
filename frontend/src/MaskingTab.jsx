@@ -605,8 +605,8 @@ function Checker({ upload, testMode, mainUrl, onChange, onDraft, onEditing, onRe
                 <li><b>Delete</b> this one and upload a different document.</li>
               </ol>
               {upload.sheet_id && (
-                <a className="btn small" href={`${mainUrl}/sheets/${upload.sheet_id}`} target="_blank" rel="noreferrer">
-                  Open existing sheet in main portal ↗
+                <a className="btn small" href={`${mainUrl}/sheets?highlight=${upload.sheet_id}`} target="_blank" rel="noreferrer">
+                  Show existing sheet in main portal ↗
                 </a>
               )}
             </div>

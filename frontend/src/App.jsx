@@ -222,7 +222,7 @@ function HistoryTab({ me }) {
                       {r.status === "send_failed" && r.mine && <button className="btn small" onClick={() => retry(r.id)}>Retry send</button>}
                       {r.status === "duplicate" && r.mine && !r.purged && <button className="btn small" onClick={() => retry(r.id)}>Submit again</button>}
                       {r.status === "duplicate" && r.sheet_id && (
-                        <a href={`${me.main_app_url}/sheets/${r.sheet_id}`} target="_blank" rel="noreferrer">Existing sheet ↗</a>
+                        <a href={`${me.main_app_url}/sheets?highlight=${r.sheet_id}`} target="_blank" rel="noreferrer">Existing sheet ↗</a>
                       )}
                       {r.purged && <span className="muted small">files deleted</span>}
                     </td>
